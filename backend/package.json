@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "start": "node src/server.js",
-    "dev": "node --watch src/server.js"
+    "dev": "node --watch src/server.js",
+    "prisma:generate": "prisma generate"
   },
   "dependencies": {
     "@prisma/adapter-mariadb": "^7.10.1",
