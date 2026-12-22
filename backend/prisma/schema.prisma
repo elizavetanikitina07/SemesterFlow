@@ -10,3 +10,47 @@ generator client {
 datasource db {
   provider = "mysql"
 }
+
+model User {
+  id           Int       @id @default(autoincrement())
+  name         String    @db.VarChar(100)
+  email        String    @unique @db.VarChar(254)
+  passwordHash String    @db.VarChar(255)
+  createdAt    DateTime  @default(now()) @db.DateTime(3)
+  subjects     Subject[]
+}
+
+model Subject {
+  id          Int      @id @default(autoincrement())
+  userId      Int
+  name        String   @db.VarChar(150)
+  description String?  @db.Text
+  createdAt   DateTime @default(now()) @db.DateTime(3)
+  updatedAt   DateTime @default(now()) @updatedAt @db.DateTime(3)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tasks       Task[]
+
+  @@index([userId])
+}
+
+model Task {
+  id          Int        @id @default(autoincrement())
+  subjectId   Int
+  title       String     @db.VarChar(200)
+  description String?    @db.Text
+  deadline    DateTime   @db.DateTime(3)
+  status      TaskStatus @default(TODO)
+  // Add CHECK (grade IS NULL OR grade BETWEEN 1 AND 5) in the initial SQL migration.
+  grade       Int?       @db.TinyInt
+  createdAt   DateTime   @default(now()) @db.DateTime(3)
+  updatedAt   DateTime   @default(now()) @updatedAt @db.DateTime(3)
+  subject     Subject    @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+
+  @@index([subjectId, deadline])
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  COMPLETED
+}
