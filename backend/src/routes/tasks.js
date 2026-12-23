@@ -112,6 +112,21 @@ export async function taskRoutes(app) {
   const requireUser = [app.authenticate, requireExistingUser]
   const requireTaskUser = [app.authenticate, validateTaskId, requireExistingUser]
 
+  app.get('/api/tasks/upcoming', { preHandler: requireUser }, async (request) => {
+    const now = new Date()
+    const sevenDaysLater = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000)
+
+    return app.prisma.task.findMany({
+      where: {
+        subject: { userId: request.userId },
+        status: { in: ['TODO', 'IN_PROGRESS'] },
+        deadline: { gte: now, lte: sevenDaysLater },
+      },
+      orderBy: [{ deadline: 'asc' }, { id: 'asc' }],
+      include: includeSubject,
+    })
+  })
+
   app.get('/api/tasks', {
     schema: { querystring: taskQuerySchema },
     preValidation: normalizeTaskQuery,
