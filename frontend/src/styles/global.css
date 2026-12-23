@@ -39,6 +39,7 @@ body {
 
 .app-nav {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: 0.5rem;
   max-width: 64rem;
@@ -63,13 +64,37 @@ body {
   font-weight: 600;
 }
 
+.app-nav-user {
+  margin-inline-start: auto;
+  padding: 0.5rem 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.session-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.app-nav button,
+.session-actions button {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #e4ddec;
+  border-radius: 0.5rem;
+  background-color: #ede5fa;
+  color: var(--color-accent);
+  font: inherit;
+  cursor: pointer;
+}
+
 .app-intro a {
   display: inline-block;
   margin-top: 1rem;
   color: var(--color-accent);
 }
 
-a:focus-visible {
+:is(a, button):focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 3px;
 }

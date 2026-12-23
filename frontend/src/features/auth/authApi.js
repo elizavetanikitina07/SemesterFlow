@@ -3,6 +3,7 @@ import { baseApi } from '../../api/baseApi.js'
 export const authApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     register: builder.mutation({
+      extraOptions: { public: true },
       query: (credentials) => ({
         url: '/auth/register',
         method: 'POST',
@@ -10,6 +11,7 @@ export const authApi = baseApi.injectEndpoints({
       }),
     }),
     login: builder.mutation({
+      extraOptions: { public: true },
       query: (credentials) => ({
         url: '/auth/login',
         method: 'POST',
