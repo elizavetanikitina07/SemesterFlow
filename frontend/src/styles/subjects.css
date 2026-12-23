@@ -1,0 +1,133 @@
+.subjects-page {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.subjects-header,
+.subject-actions,
+.subjects-feedback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.subjects-header {
+  justify-content: space-between;
+}
+
+.subjects-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.subject-card,
+.subject-form-panel {
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid #e4ddec;
+  border-radius: 1rem;
+  background-color: #fff;
+  overflow-wrap: anywhere;
+}
+
+.subject-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.subjects-page h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.subject-card p {
+  font-size: 1rem;
+  white-space: pre-wrap;
+}
+
+.subject-card .subject-actions {
+  margin-top: auto;
+  padding-top: 1rem;
+}
+
+.subject-form-panel form {
+  margin-top: 1rem;
+}
+
+.subject-form-panel fieldset {
+  display: grid;
+  gap: 0.625rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.subject-form-panel .subject-actions {
+  margin-top: 0.5rem;
+}
+
+.subject-form-panel label {
+  font-weight: 600;
+}
+
+.subject-form-panel :is(input, textarea),
+.subjects-page button {
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #92899e;
+  border-radius: 0.5rem;
+  background-color: #fff;
+  color: inherit;
+  font: inherit;
+}
+
+.subject-form-panel :is(input, textarea) {
+  width: 100%;
+}
+
+.subject-form-panel textarea {
+  resize: vertical;
+}
+
+.subjects-page button {
+  border-color: #e4ddec;
+  background-color: #f5effd;
+  color: var(--color-accent);
+  cursor: pointer;
+}
+
+.subjects-page button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.subjects-page .subjects-primary {
+  border-color: var(--color-accent);
+  background-color: var(--color-accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.subjects-page .subjects-danger,
+.subjects-page .subjects-error {
+  color: #8d263c;
+}
+
+.subjects-page .subjects-error {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+}
+
+.subjects-feedback p {
+  margin: 0;
+}
+
+.subject-form-panel :is(input, textarea):focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
