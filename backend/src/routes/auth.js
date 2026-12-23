@@ -113,4 +113,22 @@ export async function authRoutes(app) {
       user: { id, name, email: account.email, createdAt },
     })
   })
+
+  app.get('/api/auth/me', {
+    preHandler: app.authenticate,
+    schema: {
+      response: {
+        200: { type: 'object', properties: publicUserProperties },
+      },
+    },
+  }, async (request, reply) => {
+    const user = await app.prisma.user.findUnique({
+      where: { id: request.userId },
+      select: publicUserSelect,
+    })
+    if (!user) {
+      return reply.code(401).send({ message: 'Пользователь токена больше не существует' })
+    }
+    return user
+  })
 }

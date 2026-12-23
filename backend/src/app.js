@@ -1,5 +1,6 @@
 import Fastify from 'fastify'
 import jwt from '@fastify/jwt'
+import { attachAuth } from './plugins/auth.js'
 import { attachPrisma } from './plugins/prisma.js'
 import { authRoutes } from './routes/auth.js'
 
@@ -12,7 +13,12 @@ export function buildApp() {
   const app = Fastify({ logger: true })
 
   attachPrisma(app)
-  app.register(jwt, { secret, sign: { expiresIn: '24h' } })
+  app.register(jwt, {
+    secret,
+    sign: { expiresIn: '24h' },
+    verify: { requiredClaims: ['exp'] },
+  })
+  attachAuth(app)
   app.register(authRoutes)
   app.get('/api/health', async () => ({ status: 'ok' }))
 
