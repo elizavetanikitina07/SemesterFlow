@@ -36,3 +36,40 @@ body {
   color: var(--color-muted);
   font-size: 1.125rem;
 }
+
+.app-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  max-width: 64rem;
+  margin-inline: auto;
+  padding: 1rem 1.5rem;
+}
+
+.app-nav a {
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  color: var(--color-muted);
+  text-decoration: none;
+}
+
+.app-nav a:hover,
+.app-nav a[aria-current='page'] {
+  background-color: #ede5fa;
+  color: var(--color-accent);
+}
+
+.app-nav a[aria-current='page'] {
+  font-weight: 600;
+}
+
+.app-intro a {
+  display: inline-block;
+  margin-top: 1rem;
+  color: var(--color-accent);
+}
+
+a:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
