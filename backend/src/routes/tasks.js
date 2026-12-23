@@ -7,23 +7,31 @@ const taskFieldTypes = {
   grade: 'number',
 }
 
-const createTaskSchema = {
-  body: {
-    type: 'object',
-    required: ['subjectId', 'title', 'deadline'],
-    additionalProperties: false,
-    properties: {
-      subjectId: { type: 'integer', minimum: 1, maximum: 2147483647 },
-      title: { type: 'string', minLength: 1, maxLength: 200 },
-      deadline: { type: 'string' },
-      description: { type: 'string', maxLength: 2000 },
-      status: { type: 'string', enum: ['TODO', 'IN_PROGRESS', 'COMPLETED'] },
-      grade: { type: ['integer', 'null'], minimum: 1, maximum: 5 },
-    },
+const maxMysqlInt = 2147483647
+const taskBodySchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    subjectId: { type: 'integer', minimum: 1, maximum: maxMysqlInt },
+    title: { type: 'string', minLength: 1, maxLength: 200 },
+    deadline: { type: 'string' },
+    description: { type: 'string', maxLength: 2000 },
+    status: { type: 'string', enum: ['TODO', 'IN_PROGRESS', 'COMPLETED'] },
+    grade: { type: ['integer', 'null'], minimum: 1, maximum: 5 },
+  },
+}
+
+const taskIdSchema = {
+  type: 'object',
+  required: ['id'],
+  properties: {
+    id: { type: 'string', pattern: '^[1-9][0-9]*$', maxLength: 10 },
   },
 }
 
 const includeSubject = { subject: { select: { id: true, name: true } } }
+const invalidDeadline = { message: 'Укажите корректный дедлайн в формате ISO 8601 с часовым поясом' }
+const missingTask = { message: 'Задача не найдена' }
 const deadlinePattern = /^(\d{4}-\d{2}-\d{2})T((?:[01]\d|2[0-3]):[0-5]\d)(?::([0-5]\d)(?:[.,](\d+))?)?(Z|[+-](?:[01]\d|2[0-3])(?::?[0-5]\d)?)$/
 
 function parseDeadline(value) {
@@ -59,6 +67,12 @@ async function normalizeTask(request, reply) {
   if (body.title !== undefined) body.title = body.title.trim()
 }
 
+async function validateTaskId(request, reply) {
+  if (Number(request.params.id) > maxMysqlInt) {
+    return reply.code(400).send({ message: 'Идентификатор задачи вне допустимого диапазона' })
+  }
+}
+
 export async function taskRoutes(app) {
   async function requireExistingUser(request, reply) {
     const user = await app.prisma.user.findUnique({
@@ -69,6 +83,7 @@ export async function taskRoutes(app) {
   }
 
   const requireUser = [app.authenticate, requireExistingUser]
+  const requireTaskUser = [app.authenticate, validateTaskId, requireExistingUser]
 
   app.get('/api/tasks', { preHandler: requireUser }, async (request) => {
     return app.prisma.task.findMany({
@@ -79,14 +94,14 @@ export async function taskRoutes(app) {
   })
 
   app.post('/api/tasks', {
-    schema: createTaskSchema,
+    schema: { body: { ...taskBodySchema, required: ['subjectId', 'title', 'deadline'] } },
     preValidation: normalizeTask,
     preHandler: requireUser,
   }, async (request, reply) => {
     const { subjectId, title, description, status = 'TODO', grade = null } = request.body
     const deadline = parseDeadline(request.body.deadline)
     if (!deadline) {
-      return reply.code(400).send({ message: 'Укажите корректный дедлайн в формате ISO 8601 с часовым поясом' })
+      return reply.code(400).send(invalidDeadline)
     }
 
     try {
@@ -106,6 +121,60 @@ export async function taskRoutes(app) {
       if (['P2003', 'P2018', 'P2025'].includes(error.code)) {
         return reply.code(404).send({ message: 'Дисциплина не найдена' })
       }
+      throw error
+    }
+  })
+
+  app.patch('/api/tasks/:id', {
+    schema: {
+      params: taskIdSchema,
+      body: { ...taskBodySchema, minProperties: 1 },
+    },
+    preValidation: normalizeTask,
+    preHandler: requireTaskUser,
+  }, async (request, reply) => {
+    const { subjectId, title, description, deadline, status, grade } = request.body
+    const data = {}
+    if (title !== undefined) data.title = title
+    if (description !== undefined) data.description = description.trim() || null
+    if (status !== undefined) data.status = status
+    if (grade !== undefined) data.grade = grade
+    if (deadline !== undefined) {
+      const parsedDeadline = parseDeadline(deadline)
+      if (!parsedDeadline) return reply.code(400).send(invalidDeadline)
+      data.deadline = parsedDeadline
+    }
+
+    const userId = request.userId
+    if (subjectId !== undefined) {
+      data.subject = { connect: { id: subjectId, userId } }
+    }
+
+    try {
+      return await app.prisma.task.update({
+        where: { id: Number(request.params.id), subject: { userId } },
+        data,
+        include: includeSubject,
+      })
+    } catch (error) {
+      if (['P2003', 'P2018', 'P2025'].includes(error.code)) {
+        return reply.code(404).send({ message: 'Задача или дисциплина не найдена' })
+      }
+      throw error
+    }
+  })
+
+  app.delete('/api/tasks/:id', {
+    schema: { params: taskIdSchema },
+    preHandler: requireTaskUser,
+  }, async (request, reply) => {
+    try {
+      await app.prisma.task.delete({
+        where: { id: Number(request.params.id), subject: { userId: request.userId } },
+      })
+      return reply.code(204).send()
+    } catch (error) {
+      if (error.code === 'P2025') return reply.code(404).send(missingTask)
       throw error
     }
   })
