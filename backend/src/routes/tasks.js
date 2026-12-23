@@ -8,6 +8,7 @@ const taskFieldTypes = {
 }
 
 const maxMysqlInt = 2147483647
+const taskStatuses = ['TODO', 'IN_PROGRESS', 'COMPLETED']
 const taskBodySchema = {
   type: 'object',
   additionalProperties: false,
@@ -16,7 +17,7 @@ const taskBodySchema = {
     title: { type: 'string', minLength: 1, maxLength: 200 },
     deadline: { type: 'string' },
     description: { type: 'string', maxLength: 2000 },
-    status: { type: 'string', enum: ['TODO', 'IN_PROGRESS', 'COMPLETED'] },
+    status: { type: 'string', enum: taskStatuses },
     grade: { type: ['integer', 'null'], minimum: 1, maximum: 5 },
   },
 }
@@ -26,6 +27,18 @@ const taskIdSchema = {
   required: ['id'],
   properties: {
     id: { type: 'string', pattern: '^[1-9][0-9]*$', maxLength: 10 },
+  },
+}
+
+const taskQuerySchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    search: { type: 'string', maxLength: 200 },
+    subjectId: taskIdSchema.properties.id,
+    status: { type: 'string', enum: taskStatuses },
+    deadlineFrom: { type: 'string' },
+    deadlineTo: { type: 'string' },
   },
 }
 
@@ -73,6 +86,20 @@ async function validateTaskId(request, reply) {
   }
 }
 
+async function normalizeTaskQuery(request, reply) {
+  const query = request.query
+  for (const [field, value] of Object.entries(query)) {
+    if (!Object.hasOwn(taskQuerySchema.properties, field)) {
+      return reply.code(400).send({ message: 'Неизвестный параметр запроса' })
+    }
+    if (typeof value !== 'string') {
+      return reply.code(400).send({ message: `Параметр ${field} должен быть указан один раз` })
+    }
+  }
+
+  if (query.search !== undefined) query.search = query.search.trim()
+}
+
 export async function taskRoutes(app) {
   async function requireExistingUser(request, reply) {
     const user = await app.prisma.user.findUnique({
@@ -85,9 +112,40 @@ export async function taskRoutes(app) {
   const requireUser = [app.authenticate, requireExistingUser]
   const requireTaskUser = [app.authenticate, validateTaskId, requireExistingUser]
 
-  app.get('/api/tasks', { preHandler: requireUser }, async (request) => {
+  app.get('/api/tasks', {
+    schema: { querystring: taskQuerySchema },
+    preValidation: normalizeTaskQuery,
+    preHandler: requireUser,
+  }, async (request, reply) => {
+    const { search, subjectId, status, deadlineFrom, deadlineTo } = request.query
+    const where = { subject: { userId: request.userId } }
+
+    if (search) where.title = { contains: search.replace(/[\\%_]/g, '\\$&') }
+    if (subjectId !== undefined) {
+      const id = Number(subjectId)
+      if (id > maxMysqlInt) {
+        return reply.code(400).send({ message: 'Идентификатор дисциплины вне допустимого диапазона' })
+      }
+      where.subjectId = id
+    }
+    if (status !== undefined) where.status = status
+
+    const deadline = {}
+    if (deadlineFrom !== undefined) {
+      deadline.gte = parseDeadline(deadlineFrom)
+      if (!deadline.gte) return reply.code(400).send(invalidDeadline)
+    }
+    if (deadlineTo !== undefined) {
+      deadline.lte = parseDeadline(deadlineTo)
+      if (!deadline.lte) return reply.code(400).send(invalidDeadline)
+    }
+    if (deadline.gte && deadline.lte && deadline.gte > deadline.lte) {
+      return reply.code(400).send({ message: 'Начало диапазона дедлайнов позже его окончания' })
+    }
+    if (deadline.gte || deadline.lte) where.deadline = deadline
+
     return app.prisma.task.findMany({
-      where: { subject: { userId: request.userId } },
+      where,
       orderBy: [{ deadline: 'asc' }, { id: 'asc' }],
       include: includeSubject,
     })
