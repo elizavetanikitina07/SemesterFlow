@@ -11,7 +11,10 @@ export function attachPrisma(app) {
     throw new Error('DATABASE_URL is required')
   }
 
-  const adapter = new PrismaMariaDb(databaseUrl)
+  const url = new URL(databaseUrl)
+  url.searchParams.set('allowPublicKeyRetrieval', 'true')
+
+  const adapter = new PrismaMariaDb(url.toString())
   const prisma = new PrismaClient({ adapter })
 
   app.decorate('prisma', prisma)
